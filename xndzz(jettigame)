@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>小鸟大作战(测试版) 🦅</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap');
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { background: #000; font-family: 'ZCOOL KuaiLe', cursive, sans-serif; overflow: hidden; touch-action: none; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        #container { position: relative; border: 8px solid #3d3d3d; border-radius: 8px; overflow: hidden; box-shadow: 0 0 80px rgba(0,0,0,1); background: #000;}
+        canvas { display: block; image-rendering: pixelated; }
+        
+        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: none; flex-direction: column; align-items: center; background: rgba(0,0,0,0.85); color: white; text-align: center; z-index: 50; padding: 30px 15px; }
+        .active { display: flex; justify-content: flex-start; }
+        
+        .game-logo { margin-bottom: 20px; margin-top: 10px; animation: dropDown 0.8s ease-out; }
+        @keyframes dropDown { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .logo-main { color: #fff; font-size: 26px; letter-spacing: 2px; line-height: 1.5; font-weight: bold; }
+        .logo-sub { color: #f1c40f; font-size: 14px; margin-top: 5px; opacity: 0.9; }
+
+        .bird-select { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 15px; width: 300px; padding: 10px; background: #222; border: 4px solid #444; }
+        .bird-option { border: 4px solid #555; padding: 4px; cursor: pointer; background: #333; transition: 0.1s; }
+        .bird-option.selected { border-color: #f1c40f; background: #555; transform: scale(1.05); }
+        .skill-box { width: 300px; background: rgba(255,255,255,0.05); padding: 10px; border: 2px solid #444; margin-bottom: 10px; min-height: 60px;}
+        #skill-desc { font-size: 12px; color: #ccc; line-height: 1.6; text-align: left; font-family: sans-serif; }
+
+        button { padding: 14px; font-family: 'ZCOOL KuaiLe', cursive; font-size: 18px; background: #fff; color: #000; border: none; cursor: pointer; margin: 5px 0; width: 260px; z-index: 100; border-radius: 4px; transition: background 0.2s; }
+        button:active { background: #ccc; transform: scale(0.98); }
+
+        .settings-btn { 
+            background: rgba(68, 68, 68, 0.7); 
+            color: #fff; 
+            width: 50px; 
+            height: 50px; 
+            border-radius: 8px; 
+            border: 3px solid #666;
+            position: absolute; 
+            top: 15px; 
+            right: 15px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-size: 24px; 
+            cursor: pointer; 
+            z-index: 150; 
+        }
+
+        .setting-row { width: 260px; display: flex; flex-direction: column; align-items: flex-start; margin: 12px 0; }
+        .setting-row label { font-size: 14px; margin-bottom: 5px; color: #f1c40f; }
+        .setting-row input[type="range"] { width: 100%; cursor: pointer; accent-color: #f1c40f; }
+        .setting-row select { width: 100%; padding: 6px; background: #333; color: #f1c40f; border: 2px solid #555; border-radius: 4px; font-family: 'ZCOOL KuaiLe', cursive, sans-serif; font-size: 16px; outline: none; }
+        
+        .ui-top { position: absolute; top: 30px; width: 100%; text-align: center; z-index: 10; pointer-events: none;}
+        #score-text { font-size: 60px; color: #fff; font-weight: bold; text-shadow: 3px 3px 0 #000; }
+        #best-text { font-size: 16px; color: #feca57; margin-top: 5px; }
+        
+        #ready-hint { position: absolute; top: 45%; width: 100%; text-align: center; color: #fff; font-size: 18px; display: none; z-index: 40; animation: breatheReady 1.5s infinite; text-shadow: 2px 2px 0 #000; line-height: 1.6;}
+        @keyframes breatheReady { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+
+        #gameOver { justify-content: center; }
+        #death-msg { font-size: 26px; color: #ff7675; margin-bottom: 15px; font-weight: bold; line-height: 1.4; }
+        
+        #skill-hud { position: absolute; bottom: 25px; left: 50%; transform: translateX(-50%); width: 200px; height: 16px; background: #222; border: 3px solid #444; display: none; z-index: 60; }
+        #skill-fill { height: 100%; width: 0%; background: #fff; transition: width 0.1s; }
+        #skill-text { position: absolute; width: 100%; text-align: center; font-size: 10px; line-height: 12px; color: #000; z-index: 61; font-weight: bold; font-family: sans-serif; }
+
+        #intro-curtain { position: absolute; top:0; left:0; width:100%; height:100%; background:#000; z-index: 1000; pointer-events: none; transition: opacity 1s; }
+        .hidden { display: none; }
+
+        /* JettiGame Splash Screen */
+        #splash-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #2c3e50; z-index: 2000; display: flex; justify-content: center; align-items: center; flex-direction: column; transition: opacity 0.5s; }
+        #splash-text { display: flex; justify-content: center; gap: 2px; transform: rotate(-5deg); z-index: 2001; }
+        .splash-word { font-size: 45px; color: #f1c40f; text-shadow: 4px 4px 0 #e74c3c, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000; font-weight: bold; font-family: 'ZCOOL KuaiLe', cursive; opacity: 0; transform: translateY(-150px); }
+        @keyframes dropSplash { 0% { opacity: 0; transform: translateY(-150px); } 100% { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <div id="container">
+        <div id="splash-overlay">
+            <canvas id="splashCanvas" width="360" height="600" style="position: absolute; top: 0; left: 0;"></canvas>
+            <div id="splash-text">
+                <span id="splash-jetti" class="splash-word">Jetti</span>
+                <span id="splash-game" class="splash-word">Game!</span>
+            </div>
+        </div>
+
+        <div id="intro-curtain"></div>
+        <div class="ui-top">
+            <div id="score-text">0</div>
+            <div id="best-text">最高纪录: 0</div>
+        </div>
+        
+        <div class="settings-btn" onclick="openSettings()">⚙️</div>
+        <div class="settings-btn" id="btn-home" onclick="forceQuitToMenu()" style="left: 15px; right: auto; display: none;">🏠</div>
+
+        <div id="ready-hint"></div>
+        <canvas id="gameCanvas" width="360" height="600"></canvas>
+        
+        <div id="menu" class="overlay">
+            <div class="game-logo">
+                <div class="logo-main" id="logo-main">小鸟大作战</div>
+                <div class="logo-sub" id="logo-sub">测试版</div>
+            </div>
+            <div class="bird-select" id="select-grid"></div>
+            <div class="skill-box"><p id="skill-desc"></p></div>
+            <button id="btn-start" onclick="enterPreparePhase()">开始任务</button>
+            <button id="btn-quit" onclick="quitWebsite()" style="background: #ff7675; color: #fff;">退出游戏</button>
+            
+            <div id="credits" style="font-size: 11px; color: #888; text-align: center; margin-top: 15px; line-height: 1.6;">
+                <span id="txt-producer">制作人: Hajett</span><br>
+                <span id="txt-ai">辅助Ai: Gemini</span><br>
+                <span id="txt-notice">本游戏纯测试，无盈利，<br>侵权必删</span>
+            </div>
+        </div>
+
+        <div id="settings-panel" class="overlay">
+            <h2 id="title-settings" style="margin-bottom: 20px;">游戏设置</h2>
+            <div class="setting-row">
+                <label id="lbl-lang">语言 (Language)</label>
+                <select id="lang-select" onchange="changeLang()">
+                    <option value="zh-CN">简体中文</option>
+                    <option value="en">English</option>
+                    <option value="kk">Қазақша</option>
+                </select>
+            </div>
+            <div class="setting-row">
+                <label id="lbl-bgm">背景音乐 (BGM)</label>
+                <input type="range" id="vol-bgm" min="0" max="100" value="90">
+            </div>
+            <div class="setting-row">
+                <label id="lbl-gap">管子生成距离 (难度调整)</label>
+                <input type="range" id="pipe-gap-dist" min="130" max="450" value="180">
+                <small id="lbl-gap-desc" style="font-size: 10px; color: #ccc;">数值越大，管子越稀疏</small>
+            </div>
+            <div class="setting-row">
+                <label id="lbl-jump">跳跃音效</label>
+                <input type="range" id="vol-jump" min="0" max="100" value="10">
+            </div>
+            <div class="setting-row">
+                <label id="lbl-death">死亡音效</label>
+                <input type="range" id="vol-death" min="0" max="100" value="50">
+            </div>
+            <button id="btn-done" onclick="closeSettings()" style="margin-top: 30px; background: #f1c40f;">完成并返回</button>
+        </div>
+
+        <div id="gameOver" class="overlay">
+            <div id="death-msg"></div>
+            <div id="final-score-box" style="font-size: 20px; color:#f1c40f; margin-bottom: 20px;"></div>
+            <div id="re-action-btns" class="hidden">
+                <button id="btn-retry" onclick="enterPreparePhase()">再试一次</button>
+                <button id="btn-menu" onclick="backToMenu()">返回主菜单</button>
+            </div>
+        </div>
+
+        <div id="skill-hud"><div id="skill-text">能量积累中</div><div id="skill-fill"></div></div>
+    </div>
+
+<script>
+    const i18n = {
+        'zh-CN': {
+            titleMain: "小鸟大作战", titleSub: "测试版", btnStart: "开始任务",
+            btnSettings: "游戏设置", lblBGM: "背景音乐 (BGM)", lblGap: "管子生成距离 (难度调整)",
+            lblGapDesc: "数值越大，管子越稀疏", lblJump: "跳跃音效", lblDeath: "死亡音效",
+            btnDone: "完成并返回", lblBest: "最高纪录: ", 
+            lblReady: "小鸟，看到前方的绿色水管了吗，<br>撞上去，你就赢了！<br><br>点击屏幕，开始游戏",
+            btnBack: "返回", lblFinal: "最终得分: ", btnRetry: "再试一次", btnMenu: "返回主菜单",
+            skillCharging: "能量积累", lblLang: "语言 (Language)",
+            btnQuit: "退出游戏", msgConfirmQuit: "确定要退出游戏吗？",
+            creditsProducer: "制作人: Hajett", creditsAI: "辅助Ai: Gemini", creditsNotice: "本游戏纯测试，无盈利，<br>侵权必删",
+            birds: [
+                { desc: "【拓宽路径】前方管子裂口增大 80%！这不是钻缝，这是走高速公路。" },
+                { desc: "【太极罡气】前方凝聚旋转太极球。缓慢前行震碎 8 个水管的中间部分，万法归宗！" },
+                { desc: "【凤凰涅槃】能量满时若死亡会化为蛋。点击屏幕任意位置即可在该处重生！" },
+                { desc: "【极速超频】体型极小灵活。大招：速度提升200%并自动穿过前方8个水管！" },
+                { desc: "【全屏爆破】瞬间膨胀 500% 并旋转飞行！撞碎前方一切水管，无敌持续5秒。" },
+                { desc: "【撞就完了】大招：体积膨胀 200%，移速提升 300%！开启 8 秒无敌，随手指任意移动，粉碎一切障碍！" }
+            ],
+            msgNoob: "技术太菜了！<br>大笨蛋！", msgEagle: "憨憨雕不钻缝隙！<br>给我撞碎管子！",
+            skillState: { humming: "超频冲刺中！剩余 {N} 洞", kungfu: "太极守护中！剩余 {N} 洞", auto: "路径拓宽中", ghost: "超级膨胀爆破中！", eagle: "憨憨雕狂暴中：任意移动+撞碎一切！", temp_dash: "重生冲刺中！", phoenix: "重生守护中", default: "大招爆发中！" }
+        },
+        'en': {
+            titleMain: "Bird's Battle", titleSub: "Beta Version", btnStart: "Start Mission",
+            btnSettings: "Game Settings", lblBGM: "BGM Volume", lblGap: "Pipe Spacing (Difficulty)",
+            lblGapDesc: "Higher = Sparser Pipes", lblJump: "Jump Sound", lblDeath: "Death Sound",
+            btnDone: "Done & Back", lblBest: "Best: ", 
+            lblReady: "Bird, see the green pipes ahead?<br>Smash them, and you win!<br><br>Tap the screen to start",
+            btnBack: "Back", lblFinal: "Final Score: ", btnRetry: "Try Again", btnMenu: "Main Menu",
+            skillCharging: "Charging...", lblLang: "Language",
+            btnQuit: "Quit Game", msgConfirmQuit: "Are you sure you want to quit?",
+            creditsProducer: "Producer: Hajett", creditsAI: "AI Assistant: Gemini", creditsNotice: "For testing only, non-profit.<br>Will delete if infringing.",
+            birds: [
+                { desc: "[Wider Path] Pipe gap increases by 80%! It's not squeezing, it's a highway." },
+                { desc: "[Tai Chi Aura] Summons a spinning ball, shattering the middle of 8 pipes!" },
+                { desc: "[Nirvana] Turn into an egg on death. Tap anywhere to rebirth!" },
+                { desc: "[Overclock] Tiny & agile. Ultimate: +200% speed, auto-dodges 8 pipes!" },
+                { desc: "[Screen Blast] Inflates 500% & spins! Smashes all pipes ahead, invincible for 5s." },
+                { desc: "[Just Smash] Ultimate: +200% size, +300% speed! Follow finger to smash!" }
+            ],
+            msgNoob: "Too weak!<br>Silly noob!", msgEagle: "Derp Eagle doesn't dodge!<br>Smash the pipes!",
+            skillState: { humming: "Overclock Dash! {N} left", kungfu: "Tai Chi Shield! {N} left", auto: "Path Widening", ghost: "Super Blast Mode!", eagle: "Eagle Rampage: Move & Smash!", temp_dash: "Rebirth Dash!", phoenix: "Nirvana Shield", default: "Ultimate Active!" }
+        },
+        'kk': {
+            titleMain: "Құстың кегі", titleSub: "Бета нұсқасы", btnStart: "Бастау",
+            btnSettings: "Баптаулар", lblBGM: "Фондық музыка", lblGap: "Құбырлар арасы",
+            lblGapDesc: "Мән жоғары = сирек", lblJump: "Секіру дыбысы", lblDeath: "Өлім дыбысы",
+            btnDone: "Сақтау/Қайту", lblBest: "Рекорд: ", 
+            lblReady: "Құс, алдағы жасыл құбырларды көрдің бе?<br>Оларды соқ, сонда жеңесің!<br><br>Бастау үшін экранды түртіңіз",
+            btnBack: "Артқа", lblFinal: "Ұпай: ", btnRetry: "Қайталау", btnMenu: "Мәзір",
+            skillCharging: "Қуатталуда...", lblLang: "Тіл (Language)",
+            btnQuit: "Ойыннан шығу", msgConfirmQuit: "Ойыннан шыққыңыз келе ме?",
+            creditsProducer: "Продюсер: Hajett", creditsAI: "Көмекші Ai: Gemini", creditsNotice: "Тек сынақ үшін, коммерциялық емес.<br>Заң бұзушылық болса жойылады.",
+            birds: [
+                { desc: "[Кең жол] Құбыр саңылауы 80%-ға артады! Бұл тас жол сияқты." },
+                { desc: "[Тайцзи аурасы] 8 құбырды сындыратын айналмалы шарды шақырады!" },
+                { desc: "[Қайта туылу] Өлгенде жұмыртқаға айналады. Кез келген жерді басыңыз!" },
+                { desc: "[Жылдамдық] Кішкентай. Ульта: жылдамдық артады, 8 құбырдан өтеді!" },
+                { desc: "[Жарылыс] 500% үлкейіп, барлық құбырларды 5 сек бойы бұзады." },
+                { desc: "[Соқтығысу] Ульта: үлкейеді және жылдамдайды! Саусақпен басқарыңыз!" }
+            ],
+            msgNoob: "Өте нашар!<br>Жаңадан бастаушы!", msgEagle: "Бүркіт бұлтартпайды!<br>Құбырларды бұз!",
+            skillState: { humming: "Жылдамдық! {N} қалды", kungfu: "Тайцзи қорғанысы! {N} қалды", auto: "Жол кеңеюде", ghost: "Жарылыс режимі!", eagle: "Бүркіт: Жылжы және бұз!", temp_dash: "Қайта туылу!", phoenix: "Қорғаныс", default: "Ульта белсенді!" }
+        }
+    };
+
+    let currentLang = 'zh-CN';
+
+    function changeLang() {
+        currentLang = document.getElementById('lang-select').value;
+        applyLang();
+    }
+
+    function applyLang() {
+        const t = i18n[currentLang];
+        document.getElementById('logo-main').innerText = t.titleMain;
+        document.getElementById('logo-sub').innerText = t.titleSub;
+        document.getElementById('btn-start').innerText = t.btnStart;
+        document.getElementById('btn-quit').innerText = t.btnQuit;
+        document.getElementById('title-settings').innerText = t.btnSettings;
+        document.getElementById('lbl-bgm').innerText = t.lblBGM;
+        document.getElementById('lbl-gap').innerText = t.lblGap;
+        document.getElementById('lbl-gap-desc').innerText = t.lblGapDesc;
+        document.getElementById('lbl-jump').innerText = t.lblJump;
+        document.getElementById('lbl-death').innerText = t.lblDeath;
+        document.getElementById('btn-done').innerText = t.btnDone;
+        document.getElementById('lbl-lang').innerText = t.lblLang;
+        document.getElementById('btn-retry').innerText = t.btnRetry;
+        document.getElementById('btn-menu').innerText = t.btnMenu;
+        document.getElementById('best-text').innerText = t.lblBest + bestScore;
+        
+        document.getElementById('txt-producer').innerText = t.creditsProducer;
+        document.getElementById('txt-ai').innerText = t.creditsAI;
+        document.getElementById('txt-notice').innerHTML = t.creditsNotice;
+        
+        if(gameState === "MENU") { initMenuUI(); }
+        updateSkillUI();
+    }
+
+    function updateReadyHint() {
+        const t = i18n[currentLang];
+        document.getElementById('ready-hint').innerHTML = t.lblReady;
+    }
+
+    function quitWebsite() {
+        if (confirm(i18n[currentLang].msgConfirmQuit)) {
+            if (document.referrer) {
+                window.history.back();
+            } else {
+                window.close();
+            }
+        }
+    }
+
+    // 強制退回首頁
+    function forceQuitToMenu() {
+        skillActive = false;
+        skillCount = 0;
+        bird.isEgg = false;
+        gameState = "MENU";
+        document.getElementById('gameOver').classList.remove('active');
+        document.getElementById('menu').classList.add('active');
+        document.getElementById('skill-hud').style.display = "none";
+        document.getElementById('ready-hint').style.display = "none";
+        document.getElementById('btn-home').style.display = "none";
+        initMenuUI();
+        playSound(400, 'sine', 0.1, settings.jump);
+    }
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+
+    let settings = { bgm: 0.9, jump: 0.01, death: 0.075, pipeGap: 180 };
+
+    function playSound(freq, type, duration, volume) {
+        try {
+            if(!audioCtx) audioCtx = new AudioCtx();
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.start(); osc.stop(audioCtx.currentTime + duration);
+        } catch(e) {}
+    }
+
+    let gameState = "INTRO", score = 0, bestScore = localStorage.getItem('pixelBest') || 0, frame = 0, speed = 2.8, shakeTime = 0;
+    let pipes = [], clouds = [], farClouds = [], deathFrags = [], pipeFrags = [], flapParticles = [];
+    let skillCount = 0, skillActive = false, skillTimer = 0, maxSkillTimer = 300, musicTick = 0;
+    let hummingDashCount = 0;
+    
+    let pointerX = 70, pointerY = 300;
+
+    let taijiBall = { active: false, x: 0, y: 0, radius: 40, rotation: 0, targetPipes: 8, progress: 0 };
+
+    const skyColors = [
+        { r: 113, g: 197, b: 206 }, { r: 230, g: 126, b: 34 }, { r: 44, g: 62, b: 80 }, { r: 155, g: 89, b: 182 }
+    ];
+    let currentSky = { r: 113, g: 197, b: 206 };
+
+    function playBGM() {
+        if (frame % 10 === 0 && gameState === "PLAYING") {
+            const vol = settings.bgm * 0.3;
+            const melody = [
+                329.63, 0, 329.63, 0, 370, 0, 392, 0, 
+                440, 0, 392, 0, 370, 0, 329.63, 0,
+                293.66, 0, 293.66, 0, 329.63, 0, 370, 0,
+                329.63, 0, 246.94, 0, 246.94, 0, 0, 0,
+                329.63, 0, 329.63, 0, 370, 0, 392, 0, 
+                440, 0, 493.88, 0, 392, 0, 329.63, 0,
+                523.25, 0, 523.25, 0, 493.88, 0, 392, 0,
+                440, 0, 440, 0, 329.63, 0, 0, 0
+            ];
+            const freq = melody[musicTick % melody.length];
+            if (freq > 0) {
+                playSound(freq, 'triangle', 0.2, vol);
+                if (musicTick % 4 === 0) playSound(60, 'sine', 0.1, vol * 1.5);
+            }
+            musicTick++;
+        }
+    }
+
+    const birdTypes = [
+        { main: "#2ecc71", beak: "#145a32", req: 4, type: "auto" },      
+        { main: "#f1c40f", beak: "#e67e22", req: 5, type: "kungfu" },
+        { main: "#e74c3c", beak: "#f1c40f", req: 6, type: "phoenix" },
+        { main: "#00d2ff", beak: "#3a7bd5", req: 4, type: "humming" },
+        { main: "#2d3436", beak: "#c0392b", req: 5, type: "ghost" },
+        { main: "#634d3d", beak: "#f1c40f", req: 8, type: "eagle" }      
+    ];
+    let selectedIdx = 0;
+    const bird = { x: 70, y: 300, v: 0, g: 0.18, jump: -4.0, w:32, h:24, scale: 1, wing: 0, alive: true, flapTimer: 0, isEgg: false, rotation: 0 };
+
+    window.onload = () => {
+        applyLang();
+        document.getElementById('vol-bgm').value = settings.bgm * 100;
+        document.getElementById('pipe-gap-dist').value = settings.pipeGap;
+        document.getElementById('vol-jump').value = settings.jump * 1000;
+        document.getElementById('vol-death').value = settings.death * 1000;
+        
+        // JettiGame! 美漫開機動畫邏輯
+        const sCtx = document.getElementById('splashCanvas').getContext('2d');
+        let splashFrame = 0;
+        // 定義6隻鳥的位置讓其佈滿螢幕
+        const splashBirds = birdTypes.map((t, i) => ({
+            type: t,
+            x: 80 + (i % 2) * 200, 
+            y: 120 + Math.floor(i / 2) * 160,
+            scale: 2.0,
+            wing: 0
+        }));
+
+        const splashInterval = setInterval(() => {
+            splashFrame++;
+            sCtx.clearRect(0, 0, 360, 600);
+            splashBirds.forEach((b, i) => {
+                b.wing = (splashFrame % 14 < 7) ? 0 : 2;
+                let floatY = b.y + Math.sin(splashFrame * 0.1 + i) * 10;
+                sCtx.save();
+                sCtx.translate(b.x, floatY);
+                sCtx.scale(b.scale, b.scale);
+                sCtx.fillStyle = b.type.main; sCtx.fillRect(-16, -12, 32, 24);
+                sCtx.fillStyle = b.type.beak; sCtx.fillRect(16, -2, 8, 8);
+                sCtx.fillStyle = "#000"; sCtx.fillRect(8, -6, 4, 4);
+                sCtx.fillStyle = "rgba(0,0,0,0.3)";
+                if(b.wing === 0) sCtx.fillRect(-18, -4, 12, 6);
+                else if(b.wing === 1) sCtx.fillRect(-14, 0, 10, 8);
+                else sCtx.fillRect(-18, -10, 12, 6);
+                sCtx.restore();
+            });
+        }, 1000/60);
+
+        // 控制 Jetti 和 Game 分批落下
+        setTimeout(() => {
+            document.getElementById('splash-jetti').style.animation = 'dropSplash 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
+            playSound(600, 'sawtooth', 0.15, settings.jump);
+        }, 300);
+
+        setTimeout(() => {
+            document.getElementById('splash-game').style.animation = 'dropSplash 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
+            playSound(800, 'sawtooth', 0.15, settings.jump);
+        }, 800); // 在第一段动画后 0.5 秒落下
+
+        // 停留 1 秒后再淡出 (前面耗时 800ms 开始 + 600ms 动画 = 1400ms，加上 1000ms 停留 = 2400ms)
+        setTimeout(() => {
+            document.getElementById('splash-overlay').style.opacity = '0';
+        }, 2400);
+
+        setTimeout(() => {
+            clearInterval(splashInterval);
+            document.getElementById('splash-overlay').style.display = 'none';
+            document.getElementById('intro-curtain').style.opacity = '0';
+            playSound(523.25, 'sine', 0.5, 0.05);
+            gameState = "MENU";
+            document.getElementById('menu').classList.add('active');
+            initMenuUI();
+        }, 2900);
+    };
+
+    function openSettings() { 
+        document.getElementById('settings-panel').classList.add('active'); 
+        playSound(600, 'sine', 0.1, settings.jump); 
+    }
+    
+    function closeSettings() {
+        settings.bgm = document.getElementById('vol-bgm').value / 100;
+        settings.pipeGap = parseInt(document.getElementById('pipe-gap-dist').value);
+        settings.jump = document.getElementById('vol-jump').value / 1000;
+        settings.death = document.getElementById('vol-death').value / 1000;
+        document.getElementById('settings-panel').classList.remove('active');
+        playSound(400, 'sine', 0.1, settings.jump);
+    }
+
+    function initMenuUI() {
+        const grid = document.getElementById('select-grid');
+        grid.innerHTML = '';
+        birdTypes.forEach((t, i) => {
+            const div = document.createElement('div');
+            div.className = 'bird-option' + (i === selectedIdx ? ' selected' : '');
+            div.onclick = () => { 
+                selectedIdx = i; 
+                initMenuUI(); 
+                playSound(440, 'square', 0.05, settings.jump); 
+            };
+            const cvs = document.createElement('canvas'); cvs.width = 40; cvs.height = 30;
+            const c = cvs.getContext('2d');
+            const previewScale = t.type === "humming" ? 0.4 : 0.8;
+            c.save(); c.translate(20, 15); c.scale(previewScale, previewScale);
+            c.fillStyle = t.main; c.fillRect(-15, -10, 30, 20);
+            c.fillStyle = t.beak; c.fillRect(15, -3, 6, 6);
+            c.restore();
+            div.appendChild(cvs); grid.appendChild(div);
+        });
+        document.getElementById('skill-desc').innerText = i18n[currentLang].birds[selectedIdx].desc;
+        document.getElementById('best-text').innerText = i18n[currentLang].lblBest + bestScore;
+    }
+
+    function createCloud(isFar) {
+        return { 
+            x: Math.random()*canvas.width, y: 40+Math.random()*150, 
+            w: (isFar ? 30 : 50) + Math.random()*20, h: isFar ? 6 : 10,
+            speed: (isFar ? 0.15 : 0.4) + Math.random()*0.1, 
+            color: isFar ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.6)" 
+        };
+    }
+
+    function spawnFlapParticles() {
+        const t = birdTypes[selectedIdx];
+        for(let i=0; i<2; i++) {
+            flapParticles.push({ x: bird.x - 10, y: bird.y + (Math.random()-0.5)*10, vx: -2 - Math.random()*2, vy: (Math.random()-0.5)*4, life: 1.0, color: t.main });
+        }
+    }
+
+    function initGame() {
+        score = 0; frame = 0; speed = 2.8; pipes = []; deathFrags = []; pipeFrags = []; flapParticles = []; clouds = []; farClouds = []; musicTick = 0;
+        bird.y = 300; bird.v = 0; bird.alive = true; bird.flapTimer = 0; bird.isEgg = false; bird.rotation = 0; bird.x = 70;
+        bird.scale = birdTypes[selectedIdx].type === "humming" ? 0.4 : 1.0;
+        
+        skillCount = 0; skillActive = false; hummingDashCount = 0;
+        taijiBall = { active: false, x: 0, y: 0, radius: 40, rotation: 0, targetPipes: 8, progress: 0 };
+
+        currentSky = { ...skyColors[0] };
+        for(let i=0; i<4; i++) farClouds.push(createCloud(true));
+        for(let i=0; i<3; i++) clouds.push(createCloud(false));
+        document.getElementById('score-text').innerText = "0";
+        document.getElementById('skill-hud').style.display = "block";
+        updateSkillUI();
+    }
+
+    function updateSkillUI() {
+        const fill = document.getElementById('skill-fill');
+        const req = birdTypes[selectedIdx].req;
+        const t = i18n[currentLang];
+        
+        if(skillActive) {
+            fill.style.width = "100%";
+            fill.style.background = "#fff";
+            const type = birdTypes[selectedIdx].type;
+            if(type === "humming") document.getElementById('skill-text').innerText = t.skillState.humming.replace('{N}', 8 - hummingDashCount);
+            else if(type === "kungfu") document.getElementById('skill-text').innerText = t.skillState.kungfu.replace('{N}', 8 - taijiBall.progress);
+            else if(type === "auto") document.getElementById('skill-text').innerText = t.skillState.auto;
+            else if(type === "ghost") document.getElementById('skill-text').innerText = t.skillState.ghost;
+            else if(type === "eagle") document.getElementById('skill-text').innerText = t.skillState.eagle;
+            else if(type === "temp_dash") document.getElementById('skill-text').innerText = t.skillState.temp_dash;
+            else document.getElementById('skill-text').innerText = type === "phoenix" ? t.skillState.phoenix : t.skillState.default;
+        } else {
+            fill.style.width = Math.min(100, (skillCount / req) * 100) + "%";
+            fill.style.background = "#f1c40f";
+            document.getElementById('skill-text').innerText = t.skillCharging;
+            if(skillCount >= req) {
+                skillActive = true; 
+                const type = birdTypes[selectedIdx].type;
+                if(type !== "phoenix") {
+                    skillCount = 0;
+                    playSound(880, 'sawtooth', 0.4, settings.jump * 2); shakeTime = 25;
+                    
+                    if(type === "eagle") {
+                        maxSkillTimer = 480; 
+                        skillTimer = maxSkillTimer;
+                        speed *= 4; 
+                        bird.scale = 3.0; 
+                    } else if(type === "humming") {
+                        hummingDashCount = 0; speed *= 3; 
+                    } else if(type === "kungfu") {
+                        taijiBall.active = true;
+                        taijiBall.x = bird.x + 80;
+                        taijiBall.y = bird.y;
+                        taijiBall.progress = 0;
+                    } else if(type === "ghost") {
+                        maxSkillTimer = 300; skillTimer = maxSkillTimer;
+                        bird.scale = 5.0;
+                    } else {
+                        maxSkillTimer = 240; skillTimer = maxSkillTimer;
+                    }
+                } else {
+                    playSound(600, 'sine', 0.5, settings.jump);
+                }
+            }
+        }
+    }
+
+    function handleGameOver(reason) {
+        if(skillActive) {
+            const bType = birdTypes[selectedIdx].type;
+            if(bType === "phoenix") {
+                gameState = "PAUSED";
+                skillActive = false; skillCount = 0;
+                bird.isEgg = true; bird.v = 0; shakeTime = 40;
+                playSound(400, 'sawtooth', 0.2, settings.jump * 3);
+                // 應要求取消鳳凰涅槃文字提示
+                document.getElementById('ready-hint').style.display = "none";
+                for(let i=0; i<20; i++) deathFrags.push({ x:bird.x, y:bird.y, vx:(Math.random()-0.5)*10, vy:(Math.random()-0.5)*10, size:4, color:"#f1c40f", life:1.0 });
+                return;
+            }
+            if(bType === "eagle" || bType === "ghost" || bType === "kungfu" || bType === "humming" || bType === "temp_dash") return;
+        }
+        
+        bird.alive = false; gameState = "DYING"; shakeTime = 30; 
+        playSound(300, 'sawtooth', 0.1, settings.death);
+        setTimeout(() => playSound(200, 'sawtooth', 0.1, settings.death), 100);
+        setTimeout(() => playSound(150, 'sawtooth', 0.4, settings.death), 200);
+        if(score > bestScore) { bestScore = score; localStorage.setItem('pixelBest', bestScore); }
+        for(let i=0; i<15; i++) deathFrags.push({ x:bird.x, y:bird.y, vx:(Math.random()-0.5)*15, vy:(Math.random()-0.5)*15, size:6, color:birdTypes[selectedIdx].main, life:1.0 });
+        setTimeout(() => {
+            gameState = "GAMEOVER";
+            let msg = i18n[currentLang].msgNoob;
+            if(reason === "eagle_shame") msg = i18n[currentLang].msgEagle;
+            document.getElementById('death-msg').innerHTML = msg;
+            document.getElementById('final-score-box').innerText = i18n[currentLang].lblFinal + score;
+            document.getElementById('gameOver').classList.add('active');
+            document.getElementById('btn-home').style.display = "none"; // 結束隱藏首頁鈕
+            setTimeout(() => { document.getElementById('re-action-btns').classList.remove('hidden'); }, 800);
+        }, 800);
+    }
+
+    function update() {
+        if(gameState === "MENU" || gameState === "INTRO" || gameState === "SPLASH" || gameState === "PAUSED" || gameState === "GAMEOVER") return;
+        frame++;
+        if(shakeTime > 0) { canvas.style.transform = `translate(${(Math.random()-0.5)*8}px, ${(Math.random()-0.5)*8}px)`; shakeTime--; } else { canvas.style.transform = 'translate(0,0)'; }
+        
+        const lerp = (a, b, p) => a + (b - a) * p;
+        const cycleLength = 600; const totalStages = skyColors.length;
+        const stage = Math.floor((frame / cycleLength) % totalStages);
+        const nextStage = (stage + 1) % totalStages;
+        const progress = (frame % cycleLength) / cycleLength;
+        currentSky.r = lerp(skyColors[stage].r, skyColors[nextStage].r, progress);
+        currentSky.g = lerp(skyColors[stage].g, skyColors[nextStage].g, progress);
+        currentSky.b = lerp(skyColors[stage].b, skyColors[nextStage].b, progress);
+
+        farClouds.forEach(c => { c.x -= speed * c.speed; if(c.x < -100) c.x = canvas.width + 100; });
+        clouds.forEach(c => { c.x -= speed * c.speed; if(c.x < -100) c.x = canvas.width + 100; });
+        deathFrags.forEach((f, i) => { f.x += f.vx; f.y += f.vy; f.vy += 0.3; f.life -= 0.02; if(f.life <= 0) deathFrags.splice(i, 1); });
+        pipeFrags.forEach((f, i) => { f.x += f.vx; f.y += f.vy; f.vy += 0.3; f.life -= 0.03; if(f.life <= 0) pipeFrags.splice(i, 1); });
+        flapParticles.forEach((f, i) => { f.x += f.vx; f.y += f.vy; f.vy += 0.1; f.life -= 0.03; if(f.life <= 0) flapParticles.splice(i, 1); });
+
+        if(gameState === "PREPARE") { bird.y = 300 + Math.sin(frame * 0.1) * 10; return; }
+        if(gameState === "DYING") { bird.v += bird.g; bird.y += bird.v; if(bird.y > 600) gameState = "GAMEOVER"; return; }
+        
+        playBGM();
+
+        if(skillActive && birdTypes[selectedIdx].type !== "phoenix") {
+            const bType = birdTypes[selectedIdx].type;
+            
+            if(bType === "eagle") {
+                bird.x += (pointerX - bird.x) * 0.3;
+                bird.y += (pointerY - bird.y) * 0.3;
+                bird.v = 0; 
+                if(frame % 2 === 0) spawnFlapParticles();
+            }
+
+            if(bType === "humming") { 
+                let target = pipes.find(p => p.x + 60 > bird.x); 
+                if(target) {
+                    const targetY = target.t + (target.customGap/2 || 77);
+                    if(bird.y > targetY) { bird.v = bird.jump * 0.6; spawnFlapParticles(); bird.flapTimer = 5; }
+                    bird.y += (targetY - bird.y) * 0.15; 
+                }
+            }
+            
+            if(bType === "kungfu" && taijiBall.active) {
+                taijiBall.rotation += 0.15;
+                taijiBall.x += speed * 0.5; 
+                if(taijiBall.x > canvas.width) taijiBall.x = bird.x + 50; 
+                
+                pipes.forEach(p => {
+                    if(!p.broken && p.x < taijiBall.x + taijiBall.radius && p.x + 60 > taijiBall.x - taijiBall.radius) {
+                        p.broken = true; 
+                        p.t = taijiBall.y - 70; p.customGap = 140; 
+                        taijiBall.progress++;
+                        playSound(150, 'sine', 0.3, settings.jump);
+                        for(let j=0; j<8; j++) pipeFrags.push({x:p.x+30, y:taijiBall.y, vx:(Math.random()-0.5)*10, vy:(Math.random()-0.5)*10, life:1.0});
+                    }
+                });
+                
+                if(taijiBall.progress >= 8) {
+                    taijiBall.active = false;
+                    skillActive = false;
+                }
+            }
+
+            if(bType === "ghost") bird.rotation += 0.3;
+
+            if(bType === "humming") {
+                if(hummingDashCount >= 8) {
+                    speed = Math.max(2.8, speed * 0.95);
+                    if(speed <= (2.8 + score * 0.02) + 0.5) { speed = 2.8 + score * 0.02; skillActive = false; }
+                }
+            } else if(bType !== "kungfu") {
+                skillTimer--;
+                if(skillTimer <= 0) { 
+                    if(bType === "ghost" || bType === "eagle") {
+                        bird.scale -= 0.08;
+                        if(bird.scale <= 1.0) { 
+                            bird.scale = 1.0; 
+                            bird.rotation = 0; 
+                            skillActive = false; 
+                            if(bType === "eagle") {
+                                speed = 2.8 + score * 0.02; 
+                                bird.x = 70; 
+                            }
+                        }
+                    } else {
+                        skillActive = false; 
+                    }
+                }
+            }
+            updateSkillUI();
+        }
+
+        if(!skillActive || birdTypes[selectedIdx].type !== "eagle") {
+            bird.v += bird.g; bird.y += bird.v;
+        }
+
+        if(bird.y > 525 || bird.y < -50) return handleGameOver("floor");
+        if(bird.flapTimer > 0) { bird.wing = 1; bird.flapTimer--; }
+        else { bird.wing = (frame % 14 < 7) ? 0 : 2; }
+
+        const minDistance = settings.pipeGap; 
+        let dynamicSpawnRate = Math.floor(minDistance / speed); 
+        
+        let lastPipe = pipes[pipes.length - 1];
+        if (!lastPipe || (canvas.width - lastPipe.x >= minDistance)) {
+            if (frame % dynamicSpawnRate === 0) {
+                let gapSize = 155;
+                let topPos = 50 + Math.random() * (500 - gapSize - 80);
+                if(skillActive && (birdTypes[selectedIdx].type === "auto")) gapSize = 155 * 1.8;
+                pipes.push({ x: canvas.width, t: topPos, p: false, broken: false, customGap: gapSize });
+            }
+        }
+        
+        pipes.forEach((p, i) => {
+            p.x -= speed;
+            if(!p.broken) {
+                const bw = 16 * bird.scale;
+                const bh = 12 * bird.scale;
+                if(bird.x + bw > p.x && bird.x - bw < p.x + 60) {
+                    const isEagle = birdTypes[selectedIdx].type === "eagle";
+                    const isGhost = skillActive && birdTypes[selectedIdx].type === "ghost";
+                    const gapH = p.customGap || 155;
+                    const inGap = (bird.y > p.t && bird.y < p.t + gapH);
+                    
+                    if(isEagle) {
+                        if(skillActive) {
+                            p.broken = true; score += 2; 
+                            playSound(180, 'square', 0.2, settings.jump);
+                            shakeTime = 15;
+                            for(let j=0; j<8; j++) pipeFrags.push({x:p.x+30, y:bird.y, vx:(Math.random()-0.5)*15, vy:(Math.random()-0.5)*15, life:1.0});
+                        } else {
+                            if(inGap) return handleGameOver("eagle_shame");
+                            else { p.broken = true; score += 2; playSound(200, 'square', 0.2, settings.jump); skillCount++; updateSkillUI(); }
+                        }
+                    } else if(isGhost) {
+                         p.broken = true; score += 1; 
+                         playSound(100, 'sawtooth', 0.2, settings.jump);
+                         shakeTime = 20; for(let j=0; j<10; j++) pipeFrags.push({x:p.x+30, y:p.t+gapH/2, vx:(Math.random()-0.5)*20, vy:(Math.random()-0.5)*20, life:1.0});
+                    } else if(!inGap) {
+                        if(skillActive && (birdTypes[selectedIdx].type === "humming" || birdTypes[selectedIdx].type === "temp_dash" || birdTypes[selectedIdx].type === "kungfu")) {
+                            p.broken = true;
+                        } else return handleGameOver("pipe");
+                    }
+                }
+            }
+            if(!p.p && p.x + 60 < bird.x) { 
+                p.p = true; score++; 
+                if(!skillActive) { speed += 0.02; skillCount++; } 
+                else if(birdTypes[selectedIdx].type === "humming") { hummingDashCount++; }
+                updateSkillUI(); 
+            }
+            if(p.x < -150) pipes.splice(i, 1);
+        });
+        document.getElementById('score-text').innerText = score;
+    }
+
+    function draw() {
+        ctx.fillStyle = `rgb(${currentSky.r},${currentSky.g},${currentSky.b})`;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        farClouds.forEach(c => { ctx.fillStyle = c.color; ctx.fillRect(c.x, c.y, c.w, c.h); });
+        clouds.forEach(c => { ctx.fillStyle = c.color; ctx.fillRect(c.x, c.y, c.w, c.h); });
+        flapParticles.forEach(f => { ctx.fillStyle = f.color; ctx.globalAlpha = f.life; ctx.fillRect(f.x, f.y, 6, 4); });
+        ctx.globalAlpha = 1;
+        
+        pipes.forEach(p => {
+            if(!p.broken) {
+                const x = p.x, t = p.t, g = p.customGap || 155;
+                const isSpecial = (skillActive && (birdTypes[selectedIdx].type === "auto"));
+                const drawPart = (y, h, isTop) => {
+                    ctx.fillStyle = isSpecial ? "#1e272e" : "#2d3436"; 
+                    ctx.fillRect(x, y, 60, h);
+                    ctx.fillStyle = isSpecial ? "#f1c40f" : "#73bf2e"; 
+                    ctx.fillRect(x+4, y+(isTop?0:4), 52, h-4);
+                    ctx.fillStyle = isSpecial ? "#1e272e" : "#2d3436"; 
+                    ctx.fillRect(x-4, isTop?t-20:t+g, 68, 20);
+                };
+                drawPart(0, t, true); drawPart(t+g, canvas.height-60-(t+g), false);
+            } else { ctx.fillStyle = "rgba(255,255,255,0.05)"; ctx.fillRect(p.x, 0, 60, canvas.height); }
+        });
+        
+        if(skillActive && birdTypes[selectedIdx].type === "kungfu" && taijiBall.active) {
+            ctx.save();
+            ctx.translate(taijiBall.x, taijiBall.y);
+            ctx.rotate(taijiBall.rotation);
+            ctx.beginPath();
+            ctx.strokeStyle = "rgba(255,255,255,0.2)";
+            ctx.lineWidth = 2;
+            ctx.arc(0, 0, taijiBall.radius + 10 + Math.sin(frame*0.2)*5, 0, Math.PI*2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.fillStyle = "#fff";
+            ctx.arc(0, 0, taijiBall.radius, Math.PI/2, Math.PI*1.5);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.fillStyle = "#000";
+            ctx.arc(0, 0, taijiBall.radius, Math.PI*1.5, Math.PI/2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.fillStyle = "#fff";
+            ctx.arc(0, -taijiBall.radius/2, taijiBall.radius/2, 0, Math.PI*2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.fillStyle = "#000";
+            ctx.arc(0, taijiBall.radius/2, taijiBall.radius/2, 0, Math.PI*2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        pipeFrags.forEach(f => { ctx.fillStyle = `rgba(115,191,46,${f.life})`; ctx.fillRect(f.x, f.y, 6, 6); });
+        ctx.fillStyle = "#2ecc71"; ctx.fillRect(0, 540, canvas.width, 60);
+        deathFrags.forEach(f => { ctx.fillStyle = f.color; ctx.globalAlpha = f.life; ctx.fillRect(f.x, f.y, f.size, f.size); });
+        ctx.globalAlpha = 1;
+
+        if(bird.alive && gameState !== "INTRO" && gameState !== "SPLASH") {
+            const t = birdTypes[selectedIdx]; ctx.save(); ctx.translate(bird.x, bird.y);
+            if(bird.isEgg) {
+                ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.ellipse(0, 0, 12, 16, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = "#f1c40f"; ctx.lineWidth = 2; ctx.stroke();
+            } else {
+                if(skillActive && (t.type === "ghost" || t.type === "eagle")) ctx.rotate(bird.rotation + (t.type==="eagle"?frame*0.2:0));
+                else ctx.rotate(Math.min(Math.PI/4, Math.max(-Math.PI/8, bird.v * 0.1)));
+                
+                if(skillActive) { 
+                    ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; 
+                    const boxW = 32 * bird.scale, boxH = 24 * bird.scale;
+                    ctx.strokeRect(-boxW/2-5, -boxH/2-5, boxW+10, boxH+10); 
+                }
+                
+                ctx.scale(bird.scale, bird.scale); 
+                ctx.fillStyle = t.main; ctx.fillRect(-16, -12, 32, 24);
+                ctx.fillStyle = t.beak; ctx.fillRect(16, -2, 8, 8); 
+                ctx.fillStyle = "#000"; ctx.fillRect(8, -6, 4, 4);
+                ctx.fillStyle = "rgba(0,0,0,0.3)";
+                if(bird.wing === 0) ctx.fillRect(-18, -4, 12, 6);
+                else if(bird.wing === 1) ctx.fillRect(-14, 0, 10, 8);
+                else ctx.fillRect(-18, -10, 12, 6);
+            }
+            ctx.restore();
+        }
+    }
+
+    function enterPreparePhase() {
+        document.getElementById('menu').classList.remove('active');
+        document.getElementById('gameOver').classList.remove('active');
+        document.getElementById('re-action-btns').classList.add('hidden');
+        initGame(); gameState = "PREPARE"; 
+        updateReadyHint();
+        document.getElementById('ready-hint').style.display = "block";
+        document.getElementById('btn-home').style.display = "flex"; // 顯示強制首頁鈕
+    }
+
+    function backToMenu() { 
+        gameState = "MENU"; 
+        document.getElementById('gameOver').classList.remove('active'); 
+        document.getElementById('menu').classList.add('active'); 
+        document.getElementById('skill-hud').style.display = "none"; 
+        document.getElementById('ready-hint').style.display = "none"; 
+        document.getElementById('btn-home').style.display = "none";
+        initMenuUI();
+    }
+
+    const flap = (e) => {
+        let clientX = 70, clientY = 300;
+        if(e) {
+            if(e.touches && e.touches[0]) {
+                clientX = e.touches[0].clientX; clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX; clientY = e.clientY;
+            }
+            const rect = canvas.getBoundingClientRect();
+            pointerX = clientX - rect.left;
+            pointerY = clientY - rect.top;
+        }
+
+        if(bird.isEgg && gameState === "PAUSED") {
+            bird.y = Math.max(50, Math.min(500, pointerY));
+            bird.isEgg = false; bird.v = bird.jump;
+            document.getElementById('ready-hint').style.display = "none";
+            skillActive = true; 
+            const originalType = birdTypes[selectedIdx].type;
+            birdTypes[selectedIdx].type = "temp_dash"; 
+            skillTimer = 90; 
+            gameState = "PLAYING"; 
+            updateSkillUI();
+            setTimeout(() => { if(birdTypes[selectedIdx].type === "temp_dash") birdTypes[selectedIdx].type = originalType; }, 1500);
+            return;
+        }
+        
+        if(bird.isEgg || (skillActive && (birdTypes[selectedIdx].type === "humming" || birdTypes[selectedIdx].type === "eagle"))) return; 
+
+        if(gameState === "PREPARE") { 
+            gameState = "PLAYING"; document.getElementById('ready-hint').style.display = "none"; 
+            bird.v = bird.jump; bird.flapTimer = 8; spawnFlapParticles(); playSound(400, 'square', 0.1, settings.jump); 
+        }
+        else if(gameState === "PLAYING") { 
+            bird.v = bird.jump; bird.flapTimer = 8; spawnFlapParticles(); playSound(300, 'square', 0.08, settings.jump); 
+        }
+    };
+
+    const handleMove = (e) => {
+        let clientX, clientY;
+        if(e.touches && e.touches[0]) {
+            clientX = e.touches[0].clientX; clientY = e.touches[0].clientY;
+        } else {
+            clientX = e.clientX; clientY = e.clientY;
+        }
+        const rect = canvas.getBoundingClientRect();
+        pointerX = clientX - rect.left;
+        pointerY = clientY - rect.top;
+    };
+
+    window.addEventListener('keydown', e => { if(e.code==='Space') flap(); });
+    canvas.addEventListener('mousedown', flap);
+    canvas.addEventListener('mousemove', handleMove);
+    canvas.addEventListener('touchstart', e => { 
+        if (e.target.closest('.settings-btn') || e.target.closest('.overlay')) return;
+        e.preventDefault(); 
+        flap(e); 
+    }, {passive:false});
+    canvas.addEventListener('touchmove', e => {
+        if (e.target.closest('.overlay')) return;
+        e.preventDefault();
+        handleMove(e);
+    }, {passive:false});
+
+    function loop() { update(); draw(); requestAnimationFrame(loop); }
+    loop();
+</script>
+</body>
+</html>
